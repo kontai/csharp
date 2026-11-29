@@ -15,7 +15,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Autolot.Dal")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ec4c56dae28e4b40fa55bcdd389eee1830a2389a")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+688136f039e920a345dd1b12e94fbb47eb768db2")]
 [assembly: System.Reflection.AssemblyProductAttribute("Autolot.Dal")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Autolot.Dal")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

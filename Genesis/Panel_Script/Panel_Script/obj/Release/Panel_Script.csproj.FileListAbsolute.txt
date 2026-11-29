@@ -46,7 +46,6 @@ D:\workspace\csharp\Genesis\Panel_Script\Panel_Script\bin\Release\Panel_Script.e
 D:\workspace\csharp\Genesis\Panel_Script\Panel_Script\bin\Release\Panel_Script.application
 D:\workspace\csharp\Genesis\Panel_Script\Panel_Script\bin\Release\Panel_Script.exe
 D:\workspace\csharp\Genesis\Panel_Script\Panel_Script\bin\Release\Panel_Script.pdb
-D:\workspace\csharp\Genesis\Panel_Script\Panel_Script\bin\Release\GenesisLib.pdb
 D:\workspace\csharp\Genesis\Panel_Script\Panel_Script\obj\Release\Panel_Script.csproj.AssemblyReference.cache
 D:\workspace\csharp\Genesis\Panel_Script\Panel_Script\obj\Release\MainWindow.g.cs
 D:\workspace\csharp\Genesis\Panel_Script\Panel_Script\obj\Release\App.g.cs

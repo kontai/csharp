@@ -1,9 +1,9 @@
-﻿using GenesisLib;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
 using System.Windows;
+using GenesisLib;
 
 //TODO: 固定板框min_x, min_y, max_x, max_y ,將裁板尺寸納入計算
 namespace Panel_Script
@@ -19,6 +19,12 @@ namespace Panel_Script
         /// INNER: 內層
         /// </para>
         /// </summary>
+        /*
+        在GUI輸入 six 與 wix
+        程式轉成英吋變成 Six 與 Wix
+        把 Six 乘上拼板數量與間距算出總排版區 Frame_x
+        最後用 (Wix - Frame_x) / 2 算出左右兩側的下料板邊寬度（Frame_Dist_x）
+         */
         private enum ENUM_PIN_LYR
         {
             OUTTER,
@@ -50,8 +56,8 @@ namespace Panel_Script
         private static double min_y; //主板尺寸Y (virtual size for static panel)
         private static double max_x; //最大尺寸X (virtual size for static panel)
         private static double max_y; //最大尺寸Y (virtual size for static panel)
-        private static readonly double static_frame_width_x = 0.8; //固定板框虛擬寬度X
-        private static readonly double static_frame_width_y = 0.8; //固定板框虛擬寬度Y
+        private static readonly double static_frame_width_x = 0.4; //固定板框虛擬寬度X
+        private static readonly double static_frame_width_y = 0.5; //固定板框虛擬寬度Y
         private static double centerX;
         private static double centerY;
         public static string Job => job;
@@ -124,6 +130,11 @@ namespace Panel_Script
                     Gen.COM($"open_entity,job={Job},type=step,name={workName},iconic=no");
                 }
 
+                //先清空內容(避免重覆排板)
+                Gen.COM("affected_layer,mode=all,affected=yes");
+                Gen.COM("sel_delete");
+                Gen.COM("affected_layer,mode=all,affected=no");
+
                 frame_x = Six;
                 frame_y = Siy;
 
@@ -166,7 +177,8 @@ namespace Panel_Script
                         $"{workName} 已存在,是否刪除？",
                         "確認刪除",
                         MessageBoxButton.YesNo,
-                        MessageBoxImage.Question);
+                        MessageBoxImage.Question
+                    );
                     if (result == MessageBoxResult.Yes)
                     {
                         Gen.COM($"delete_entity,job={Job},type=step,name={workName}");
@@ -177,7 +189,9 @@ namespace Panel_Script
                     }
                 }
 
-                Gen.COM($"create_entity,job={Job},is_fw=no,type=step,fw_type=form,name={workName},db=");
+                Gen.COM(
+                    $"create_entity,job={Job},is_fw=no,type=step,fw_type=form,name={workName},db="
+                );
                 Gen.COM($"open_entity,job={Job},type=step,name={workName},iconic=no");
 
                 AutoPanel();
@@ -269,9 +283,11 @@ namespace Panel_Script
             #endregion clear layer , create layer pin inn via tent
 
             //create the frame
-            Gen.COM($"profile_rect" +
-                    $",x1={-Frame_Dist_x},y1={-Frame_Dist_y}" +
-                    $",x2={Frame_x + Frame_Dist_x},y2={Frame_y + Frame_Dist_y}");
+            Gen.COM(
+                $"profile_rect"
+                    + $",x1={-Frame_Dist_x},y1={-Frame_Dist_y}"
+                    + $",x2={Frame_x + Frame_Dist_x},y2={Frame_y + Frame_Dist_y}"
+            );
 
             //內、外框鋪銅
             Do_Patttern_Fill();
@@ -313,7 +329,7 @@ namespace Panel_Script
                 Add_Inn_Hole();
             }
 
-            if (layers.SignalLayers.Count > 6 || mainWindow.need_mount_hole.IsChecked == true)
+            if (layers.SignalLayers.Count >= 6 || mainWindow.need_mount_hole.IsChecked == true)
             {
                 Add_Mount_Hole();
             }
@@ -355,7 +371,8 @@ namespace Panel_Script
                 "執行完畢",
                 "成功結束啦..",
                 MessageBoxButton.OK,
-                MessageBoxImage.Asterisk);
+                MessageBoxImage.Asterisk
+            );
 
             //Finish the script
             if (resultMessage == MessageBoxResult.OK)
@@ -379,8 +396,10 @@ namespace Panel_Script
 
             //輸出截圖
             Gen.COM("clear_layers");
-            Gen.COM($"zoom_area,x1={-Frame_Dist_x - 0.2},y1={-Frame_Dist_y - 0.2}" +
-                    $",x2={Frame_x + Frame_Dist_x + 0.2},y2={Frame_y + Frame_Dist_y + 0.2}");
+            Gen.COM(
+                $"zoom_area,x1={-Frame_Dist_x - 0.2},y1={-Frame_Dist_y - 0.2}"
+                    + $",x2={Frame_x + Frame_Dist_x + 0.2},y2={Frame_y + Frame_Dist_y + 0.2}"
+            );
             Gen.COM("colors_change,plane=hl,color=0");
             Gen.COM("colors_change,plane=bg,color=999999");
             Gen.COM($"disp_snapshot,file={tmp_dir}/{Job}.jpg,width=0,height=0");
@@ -411,16 +430,20 @@ namespace Panel_Script
             Gen.COM("clip_area_strt");
             Gen.COM("clip_area_xy,x=-0.005,y=-0.005");
             Gen.COM($"clip_area_xy,x={Frame_x},y={Frame_y}");
-            Gen.COM("clip_area_end" +
-                    ",layers_mode=affected_layers,layer=,area=manual,area_type=rectangle" +
-                    @",inout=outside,contour_cut=no,margin=0,feat_types=line\;pad\;surface\;arc\;text");
+            Gen.COM(
+                "clip_area_end"
+                    + ",layers_mode=affected_layers,layer=,area=manual,area_type=rectangle"
+                    + @",inout=outside,contour_cut=no,margin=0,feat_types=line\;pad\;surface\;arc\;text"
+            );
 
             //刪除負層(如果有的話)
             Gen.COM("filter_set,filter_name=popup,update_popup=no,polarity=negative");
             Gen.COM("filter_area_strt");
-            Gen.COM("filter_area_end" +
-                    ",layer=,filter_name=popup,operation=select,area_type=none" +
-                    ",inside_area=no,intersect_area=no");
+            Gen.COM(
+                "filter_area_end"
+                    + ",layer=,filter_name=popup,operation=select,area_type=none"
+                    + ",inside_area=no,intersect_area=no"
+            );
             Gen.COM("get_select_count");
             if (Gen.COMANS != "0")
             {
@@ -432,7 +455,8 @@ namespace Panel_Script
             Gen.COM(@"filter_set,filter_name=popup,update_popup=no,feat_types=line\;arc");
             Gen.COM("filter_area_strt");
             Gen.COM(
-                @"filter_area_end,layer=,filter_name=popup,operation=select,area_type=none,inside_area=no,intersect_area=no");
+                @"filter_area_end,layer=,filter_name=popup,operation=select,area_type=none,inside_area=no,intersect_area=no"
+            );
             Gen.COM("get_select_count");
             if (Gen.COMANS != "0")
             {
@@ -443,8 +467,10 @@ namespace Panel_Script
 
             string tmp_file = "C:/tmp/info_drill_list_v0.tmp";
 
-            Gen.COM($"info,out_file={tmp_file}" +
-                    $",args= -t layer -e {Job}/{Step}/{drill_size_lyr} -d FEATURES -m script,units=inch");
+            Gen.COM(
+                $"info,out_file={tmp_file}"
+                    + $",args= -t layer -e {Job}/{Step}/{drill_size_lyr} -d FEATURES -m script,units=inch"
+            );
 
             SortedSet<double> drill_sorted_set = new SortedSet<double>();
             double smallest_hole = 1;
@@ -483,9 +509,10 @@ namespace Panel_Script
             {
                 MessageBoxResult resultMessage = MessageBox.Show(
                     "未抓取到鑽孔,切片孔與斷針檢驗孔未產生",
-                    "成功結束啦..",
+                    "成功結束..",
                     MessageBoxButton.OK,
-                    MessageBoxImage.Asterisk);
+                    MessageBoxImage.Asterisk
+                );
                 return;
             }
 
@@ -509,15 +536,19 @@ namespace Panel_Script
             double last_hole_size = 0;
             foreach (var drl_size_ in drill_sorted_set)
             {
-                Gen.COM("add_pad" +
-                        $",attributes=no,x={drl_start_x},y={drl_start_y}" +
-                        $",symbol=r{drl_size_},polarity=positive,angle=0" +
-                        $",mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
                 if (last_hole_size > 0)
                 {
-                    drl_start_y = drl_start_y +
-                                  GenTools.DoubleRound((drl_size_ + last_hole_size) / 1000 / 2) + space;
+                    drl_start_y =
+                        drl_start_y
+                        + GenTools.DoubleRound((drl_size_ + last_hole_size) / 1000 / 2)
+                        + space;
                 }
+                Gen.COM(
+                    "add_pad"
+                        + $",attributes=no,x={drl_start_x},y={drl_start_y}"
+                        + $",symbol=r{drl_size_},polarity=positive,angle=0"
+                        + $",mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                );
 
                 last_hole_size = drl_size_;
             }
@@ -527,14 +558,18 @@ namespace Panel_Script
             {
                 for (int i = 0; i < 6; i++)
                 {
-                    Gen.COM("add_pad" +
-                            $",attributes=no,x={add_small_hole_x},y={add_small_hole_y}" +
-                            $",symbol=r{smallest_hole},polarity=positive,angle=0" +
-                            $",mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
-                    Gen.COM("add_pad" +
-                            $",attributes=no,x={add_small_hole_xx},y={add_small_hole_yy}" +
-                            $",symbol=r{smallest_hole},polarity=positive,angle=0" +
-                            $",mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
+                    Gen.COM(
+                        "add_pad"
+                            + $",attributes=no,x={add_small_hole_x},y={add_small_hole_y}"
+                            + $",symbol=r{smallest_hole},polarity=positive,angle=0"
+                            + $",mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                    );
+                    Gen.COM(
+                        "add_pad"
+                            + $",attributes=no,x={add_small_hole_xx},y={add_small_hole_yy}"
+                            + $",symbol=r{smallest_hole},polarity=positive,angle=0"
+                            + $",mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                    );
                     add_small_hole_y += hole_space;
                     add_small_hole_yy += hole_space;
                 }
@@ -543,8 +578,9 @@ namespace Panel_Script
             Gen.COM("affected_layer,mode=all,affected=no");
 
             //增加切片孔Pad/Line
-            double smallest_hole_pad = smallest_hole +
-                                       GenTools.DoubleRound(double.Parse(mainWindow.smallest_hole_ring.Text) * 2);
+            double smallest_hole_pad =
+                smallest_hole
+                + GenTools.DoubleRound(double.Parse(mainWindow.smallest_hole_ring.Text) * 2);
             if (smallest_hole_pad > 100)
             {
                 Gen.PAUSE("smallest hole pad size too big,will change to 65min");
@@ -575,14 +611,18 @@ namespace Panel_Script
 
             for (int i = 0; i < 6; i++)
             {
-                Gen.COM("add_pad" +
-                        $",attributes=no,x={add_small_hole_x},y={add_small_hole_y}" +
-                        $",symbol=r{smallest_hole_pad},polarity=positive,angle=0" +
-                        $",mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
-                Gen.COM("add_pad" +
-                        $",attributes=no,x={add_small_hole_xx},y={add_small_hole_yy}" +
-                        $",symbol=r{smallest_hole_pad},polarity=positive,angle=0" +
-                        $",mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
+                Gen.COM(
+                    "add_pad"
+                        + $",attributes=no,x={add_small_hole_x},y={add_small_hole_y}"
+                        + $",symbol=r{smallest_hole_pad},polarity=positive,angle=0"
+                        + $",mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                );
+                Gen.COM(
+                    "add_pad"
+                        + $",attributes=no,x={add_small_hole_xx},y={add_small_hole_yy}"
+                        + $",symbol=r{smallest_hole_pad},polarity=positive,angle=0"
+                        + $",mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                );
                 add_small_hole_y += hole_space;
                 add_small_hole_yy += hole_space;
             }
@@ -595,14 +635,18 @@ namespace Panel_Script
                 smallest_line_width = "10";
             for (int i = 0; i < 2; i++)
             {
-                Gen.COM("add_line" +
-                        $",attributes=no,xs={add_small_hole_x1},ys={add_small_hole_y1}" +
-                        $",xe={add_small_hole_x2},ye={add_small_hole_y2}" +
-                        $",symbol=r{smallest_line_width},polarity=positive");
-                Gen.COM("add_line" +
-                        $",attributes=no,xs={add_small_hole_xx1},ys={add_small_hole_yy1}" +
-                        $",xe={add_small_hole_xx2},ye={add_small_hole_yy2}" +
-                        $",symbol=r{smallest_line_width},polarity=positive");
+                Gen.COM(
+                    "add_line"
+                        + $",attributes=no,xs={add_small_hole_x1},ys={add_small_hole_y1}"
+                        + $",xe={add_small_hole_x2},ye={add_small_hole_y2}"
+                        + $",symbol=r{smallest_line_width},polarity=positive"
+                );
+                Gen.COM(
+                    "add_line"
+                        + $",attributes=no,xs={add_small_hole_xx1},ys={add_small_hole_yy1}"
+                        + $",xe={add_small_hole_xx2},ye={add_small_hole_yy2}"
+                        + $",symbol=r{smallest_line_width},polarity=positive"
+                );
                 add_small_hole_y1 += space_line;
                 add_small_hole_yy1 += space_line;
                 add_small_hole_y2 += space_line;
@@ -643,11 +687,13 @@ namespace Panel_Script
                     }
                     //負擋漲縮值
 
-                    Gen.COM("add_text" +
-                            $",attributes=no,type=string,x={text_loc_x},y={text_loc_y}" +
-                            $",text={via_scale_text},x_size=0.09,y_size=0.09" +
-                            $",w_factor=0.833333333333333,polarity=positive,angle={ang}" +
-                            $",mirror={mir},fontname=standard,ver=1");
+                    Gen.COM(
+                        "add_text"
+                            + $",attributes=no,type=string,x={text_loc_x},y={text_loc_y}"
+                            + $",text={via_scale_text},x_size=0.09,y_size=0.09"
+                            + $",w_factor=0.833333333333333,polarity=positive,angle={ang}"
+                            + $",mirror={mir},fontname=standard,ver=1"
+                    );
 
                     Gen.COM($"affected_layer,name={via},mode=single,affected=no");
                 }
@@ -676,11 +722,13 @@ namespace Panel_Script
                     }
                     //負擋漲縮值
 
-                    Gen.COM("add_text" +
-                            $",attributes=no,type=string,x={text_loc_x},y={text_loc_y}" +
-                            $",text={silk_scale_text},x_size=0.09,y_size=0.09" +
-                            $",w_factor=0.833333333333333,polarity=positive,angle=0" +
-                            $",mirror={mir},fontname=standard,ver=1");
+                    Gen.COM(
+                        "add_text"
+                            + $",attributes=no,type=string,x={text_loc_x},y={text_loc_y}"
+                            + $",text={silk_scale_text},x_size=0.09,y_size=0.09"
+                            + $",w_factor=0.833333333333333,polarity=positive,angle=0"
+                            + $",mirror={mir},fontname=standard,ver=1"
+                    );
 
                     Gen.COM($"affected_layer,name={ss},mode=single,affected=no");
                 }
@@ -701,46 +749,57 @@ namespace Panel_Script
                     double dam_text_x = max_x + 0.25;
                     double dam_text_y = min_y + 5.5;
                     string min_dam_size = mainWindow.min_dam_size.Text;
-                    if (min_dam_size == null || min_dam_size == "") min_dam_size = "4";
+                    if (min_dam_size == null || min_dam_size == "")
+                        min_dam_size = "4";
                     double sym_size = 0.37;
                     double dam_text_size = GenTools.DoubleRound(min_dam_size.Length * 0.09);
                     if (layers.Full_Layer_Side[sm] == "top")
                     {
-                        Gen.COM("add_pad" +
-                                ",attributes=no" +
-                                $",x={dam_text_x},y={dam_text_y},symbol={sym.Pnl_Min_Dam}" +
-                                $",polarity=positive,angle=0,mirror=no,nx=1,ny=1,dx=0,dy=0" +
-                                $",xscale=1,yscale=1");
+                        Gen.COM(
+                            "add_pad"
+                                + ",attributes=no"
+                                + $",x={dam_text_x},y={dam_text_y},symbol={sym.Pnl_Min_Dam}"
+                                + $",polarity=positive,angle=0,mirror=no,nx=1,ny=1,dx=0,dy=0"
+                                + $",xscale=1,yscale=1"
+                        );
                         double no_mir_text = GenTools.DoubleRound(dam_text_y + 0.45);
                         dam_text_x += GenTools.DoubleRound(sym_size / 2 - 0.12);
-                        Gen.COM("add_text" +
-                                $",attributes=no,type=string,x={dam_text_x},y={no_mir_text}" +
-                                $",text={min_dam_size}mil,x_size=0.12,y_size=0.12,w_factor=0.833333333333333" +
-                                $",polarity=positive,angle=270,mirror=no,fontname=standard");
+                        Gen.COM(
+                            "add_text"
+                                + $",attributes=no,type=string,x={dam_text_x},y={no_mir_text}"
+                                + $",text={min_dam_size}mil,x_size=0.12,y_size=0.12,w_factor=0.833333333333333"
+                                + $",polarity=positive,angle=270,mirror=no,fontname=standard"
+                        );
                     }
                     else if (layers.Full_Layer_Side[sm] == "bottom")
                     {
                         dam_text_y = min_y + 6;
-                        Gen.COM("add_pad" +
-                                ",attributes=no" +
-                                $",x={dam_text_x},y={dam_text_y},symbol={sym.Pnl_Min_Dam}" +
-                                $",polarity=positive,angle=180,mirror=yes,nx=1,ny=1,dx=0,dy=0" +
-                                $",xscale=1,yscale=1");
+                        Gen.COM(
+                            "add_pad"
+                                + ",attributes=no"
+                                + $",x={dam_text_x},y={dam_text_y},symbol={sym.Pnl_Min_Dam}"
+                                + $",polarity=positive,angle=180,mirror=yes,nx=1,ny=1,dx=0,dy=0"
+                                + $",xscale=1,yscale=1"
+                        );
                         double mir_text = GenTools.DoubleRound(dam_text_y - 0.45);
                         dam_text_x += GenTools.DoubleRound(sym_size / 2 - 0.12);
-                        Gen.COM("add_text" +
-                                $",attributes=no,type=string,x={dam_text_x},y={mir_text}" +
-                                $",text={min_dam_size}mil,x_size=0.12,y_size=0.12,w_factor=0.833333333333333" +
-                                $",polarity=positive,angle=90,mirror=yes,fontname=standard");
+                        Gen.COM(
+                            "add_text"
+                                + $",attributes=no,type=string,x={dam_text_x},y={mir_text}"
+                                + $",text={min_dam_size}mil,x_size=0.12,y_size=0.12,w_factor=0.833333333333333"
+                                + $",polarity=positive,angle=90,mirror=yes,fontname=standard"
+                        );
                     }
                     //增加防焊CCD框
 
                     double sm_ccd_frame = Min_x - 1.0394;
                     double sm_ccd_loc_y = GenTools.DoubleRound(-(27.4 - (Max_y - Min_y)) / 2);
 
-                    Gen.COM("add_pad" +
-                            $",attributes=no,x={sm_ccd_frame},y={sm_ccd_loc_y},symbol={sym.Pnl_Sm_Ccd_Outline}" +
-                            $",polarity=positive,angle=0,mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
+                    Gen.COM(
+                        "add_pad"
+                            + $",attributes=no,x={sm_ccd_frame},y={sm_ccd_loc_y},symbol={sym.Pnl_Sm_Ccd_Outline}"
+                            + $",polarity=positive,angle=0,mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                    );
 
                     Gen.COM($"affected_layer,name={sm},mode=single,affected=no");
                 }
@@ -753,7 +812,8 @@ namespace Panel_Script
                     "未選擇週期層別,麻煩手動添加",
                     "週期層別未選擇",
                     MessageBoxButton.OK,
-                    MessageBoxImage.Question);
+                    MessageBoxImage.Question
+                );
             }
             else
             {
@@ -794,10 +854,12 @@ namespace Panel_Script
                 }
 
                 Gen.COM($"affected_layer,name={dc_lyr},mode=single,affected=yes");
-                Gen.COM("add_pad" +
-                        $",attributes=no,x={dc_loc_x},y={dc_loc_y},symbol={dc_sym}" +
-                        $",polarity={pos_neg},angle={ang},mirror={mir}" +
-                        $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
+                Gen.COM(
+                    "add_pad"
+                        + $",attributes=no,x={dc_loc_x},y={dc_loc_y},symbol={dc_sym}"
+                        + $",polarity={pos_neg},angle={ang},mirror={mir}"
+                        + $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                );
                 Gen.COM($"affected_layer,name={dc_lyr},mode=single,affected=no");
             }
 
@@ -807,11 +869,13 @@ namespace Panel_Script
                 Gen.COM($"affected_layer,name={layers.Via[0]},mode=single,affected=yes");
                 double via_text_x = max_x + 0.25;
                 double via_text_y = min_y + 5.5;
-                Gen.COM("add_pad" +
-                        ",attributes=no" +
-                        $",x={via_text_x},y={via_text_y},symbol={sym.Pnl_Both_Tenting}" +
-                        $",polarity=positive,angle=0,mirror=no,nx=1,ny=1,dx=0,dy=0" +
-                        $",xscale=1,yscale=1");
+                Gen.COM(
+                    "add_pad"
+                        + ",attributes=no"
+                        + $",x={via_text_x},y={via_text_y},symbol={sym.Pnl_Both_Tenting}"
+                        + $",polarity=positive,angle=0,mirror=no,nx=1,ny=1,dx=0,dy=0"
+                        + $",xscale=1,yscale=1"
+                );
 
                 Gen.COM($"affected_layer,name={layers.Via[0]},mode=single,affected=no");
             }
@@ -847,11 +911,13 @@ namespace Panel_Script
                         sym_ang = "180";
                     }
 
-                    Gen.COM("add_pad" +
-                            ",attributes=no" +
-                            $",x={via_text_x},y={via_text_y},symbol={sym.Pnl_Via}" +
-                            $",polarity=positive,angle={sym_ang},mirror={mir},nx=1,ny=1,dx=0,dy=0" +
-                            $",xscale=1,yscale=1");
+                    Gen.COM(
+                        "add_pad"
+                            + ",attributes=no"
+                            + $",x={via_text_x},y={via_text_y},symbol={sym.Pnl_Via}"
+                            + $",polarity=positive,angle={sym_ang},mirror={mir},nx=1,ny=1,dx=0,dy=0"
+                            + $",xscale=1,yscale=1"
+                    );
 
                     if (cs == "c")
                     {
@@ -866,10 +932,12 @@ namespace Panel_Script
                         no_mir_text = GenTools.DoubleRound(via_text_y - via_text_size + 0.7);
                     }
 
-                    Gen.COM("add_text" +
-                            $",attributes=no,type=string,x={via_text_x},y={no_mir_text}" +
-                            $",text={via_text},x_size=0.15,y_size=0.15,w_factor=0.833333333333333" +
-                            $",polarity=positive,angle={text_ang},mirror={mir},fontname=standard");
+                    Gen.COM(
+                        "add_text"
+                            + $",attributes=no,type=string,x={via_text_x},y={no_mir_text}"
+                            + $",text={via_text},x_size=0.15,y_size=0.15,w_factor=0.833333333333333"
+                            + $",polarity=positive,angle={text_ang},mirror={mir},fontname=standard"
+                    );
                     Gen.COM($"affected_layer,name={lyr},mode=single,affected=no");
                 }
             }
@@ -907,11 +975,13 @@ namespace Panel_Script
                         sym_ang = "180";
                     }
 
-                    Gen.COM("add_pad" +
-                            ",attributes=no" +
-                            $",x={tent_text_x},y={tent_text_y},symbol={sym.Pnl_Tent}" +
-                            $",polarity=positive,angle={sym_ang},mirror={mir},nx=1,ny=1,dx=0,dy=0" +
-                            $",xscale=1,yscale=1");
+                    Gen.COM(
+                        "add_pad"
+                            + ",attributes=no"
+                            + $",x={tent_text_x},y={tent_text_y},symbol={sym.Pnl_Tent}"
+                            + $",polarity=positive,angle={sym_ang},mirror={mir},nx=1,ny=1,dx=0,dy=0"
+                            + $",xscale=1,yscale=1"
+                    );
 
                     if (cs == "c")
                     {
@@ -926,10 +996,12 @@ namespace Panel_Script
                         no_mir_text = GenTools.DoubleRound(tent_text_y - tent_text_size + 0.7);
                     }
 
-                    Gen.COM("add_text" +
-                            $",attributes=no,type=string,x={tent_text_x},y={no_mir_text}" +
-                            $",text={tent_text},x_size=0.15,y_size=0.15,w_factor=0.833333333333333" +
-                            $",polarity=positive,angle={text_ang},mirror={mir},fontname=standard");
+                    Gen.COM(
+                        "add_text"
+                            + $",attributes=no,type=string,x={tent_text_x},y={no_mir_text}"
+                            + $",text={tent_text},x_size=0.15,y_size=0.15,w_factor=0.833333333333333"
+                            + $",polarity=positive,angle={text_ang},mirror={mir},fontname=standard"
+                    );
                     Gen.COM($"affected_layer,name={lyr},mode=single,affected=no");
                 }
             }
@@ -967,17 +1039,21 @@ namespace Panel_Script
                 }
 
                 //增加切片孔PAS
-                Gen.COM("add_pad" +
-                        ",attributes=no" +
-                        $",x={min_x - 0.2},y={min_y + 2.55},symbol={sym_}" +
-                        $",polarity=positive,angle=0,mirror=no,nx=1,ny=1,dx=0,dy=0" +
-                        $",xscale=1,yscale=1");
+                Gen.COM(
+                    "add_pad"
+                        + ",attributes=no"
+                        + $",x={min_x - 0.2},y={min_y + 2.55},symbol={sym_}"
+                        + $",polarity=positive,angle=0,mirror=no,nx=1,ny=1,dx=0,dy=0"
+                        + $",xscale=1,yscale=1"
+                );
 
-                Gen.COM("add_pad" +
-                        ",attributes=no" +
-                        $",x={max_x + 0.2},y={max_y - 2.55},symbol={sym_}" +
-                        $",polarity=positive,angle=0,mirror=no,nx=1,ny=1,dx=0,dy=0" +
-                        $",xscale=1,yscale=1");
+                Gen.COM(
+                    "add_pad"
+                        + ",attributes=no"
+                        + $",x={max_x + 0.2},y={max_y - 2.55},symbol={sym_}"
+                        + $",polarity=positive,angle=0,mirror=no,nx=1,ny=1,dx=0,dy=0"
+                        + $",xscale=1,yscale=1"
+                );
 
                 GenTools.Clear_Layers();
             }
@@ -1021,14 +1097,18 @@ namespace Panel_Script
                 {
                     if (limit_y > symbol_inn_y1)
                     {
-                        Gen.COM("add_pad" +
-                                $",attributes=no,x={symbol_inn_x1},y={symbol_inn_y1}" +
-                                $",symbol={inn_sym},polarity=positive,angle=0,mirror=no" +
-                                $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
-                        Gen.COM("add_pad" +
-                                $",attributes=no,x={symbol_inn_x2},y={symbol_inn_y2}" +
-                                $",symbol={inn_sym},polarity=positive,angle=0,mirror=no" +
-                                $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
+                        Gen.COM(
+                            "add_pad"
+                                + $",attributes=no,x={symbol_inn_x1},y={symbol_inn_y1}"
+                                + $",symbol={inn_sym},polarity=positive,angle=0,mirror=no"
+                                + $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                        );
+                        Gen.COM(
+                            "add_pad"
+                                + $",attributes=no,x={symbol_inn_x2},y={symbol_inn_y2}"
+                                + $",symbol={inn_sym},polarity=positive,angle=0,mirror=no"
+                                + $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                        );
 
                         symbol_inn_y1 += 2.5;
                         symbol_inn_y2 += 2.5;
@@ -1036,14 +1116,18 @@ namespace Panel_Script
 
                     if (limit_x > symbol_inn_x3)
                     {
-                        Gen.COM("add_pad" +
-                                $",attributes=no,x={symbol_inn_x3},y={symbol_inn_y3}" +
-                                $",symbol={inn_sym},polarity=positive,angle=0,mirror=no" +
-                                $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
-                        Gen.COM("add_pad" +
-                                $",attributes=no,x={symbol_inn_x4},y={symbol_inn_y4}" +
-                                $",symbol={inn_sym},polarity=positive,angle=0,mirror=no" +
-                                $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
+                        Gen.COM(
+                            "add_pad"
+                                + $",attributes=no,x={symbol_inn_x3},y={symbol_inn_y3}"
+                                + $",symbol={inn_sym},polarity=positive,angle=0,mirror=no"
+                                + $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                        );
+                        Gen.COM(
+                            "add_pad"
+                                + $",attributes=no,x={symbol_inn_x4},y={symbol_inn_y4}"
+                                + $",symbol={inn_sym},polarity=positive,angle=0,mirror=no"
+                                + $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                        );
                         symbol_inn_x3 += 2.5;
                         symbol_inn_x4 += 2.5;
                     }
@@ -1065,13 +1149,17 @@ namespace Panel_Script
             double add_tag_y2 = max_y + 0.3;
             List<double> add_tag_x = new List<double>()
             {
-                add_tag_x1, add_tag_x2,
-                add_tag_x3, add_tag_x1,
+                add_tag_x1,
+                add_tag_x2,
+                add_tag_x3,
+                add_tag_x1,
             };
             List<double> add_tag_y = new List<double>()
             {
-                add_tag_y1, add_tag_y1,
-                add_tag_y2, add_tag_y2,
+                add_tag_y1,
+                add_tag_y1,
+                add_tag_y2,
+                add_tag_y2,
             };
 
             //增加內層P靶孔AD(pin,gbx)
@@ -1082,14 +1170,18 @@ namespace Panel_Script
 
             for (int i = 0; i < add_tag_x.Count; i++)
             {
-                Gen.COM("add_pad" +
-                        $",attributes=no,x={add_tag_x[i]},y={add_tag_y[i]}" +
-                        $",symbol=s590,polarity=negative,angle=0,mirror=no" +
-                        $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
-                Gen.COM("add_pad" +
-                        $",attributes=no,x={add_tag_x[i]},y={add_tag_y[i]}" +
-                        $",symbol={sym.Pnl_Tag},polarity=positive,angle=0,mirror=no" +
-                        $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
+                Gen.COM(
+                    "add_pad"
+                        + $",attributes=no,x={add_tag_x[i]},y={add_tag_y[i]}"
+                        + $",symbol=s590,polarity=negative,angle=0,mirror=no"
+                        + $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                );
+                Gen.COM(
+                    "add_pad"
+                        + $",attributes=no,x={add_tag_x[i]},y={add_tag_y[i]}"
+                        + $",symbol={sym.Pnl_Tag},polarity=positive,angle=0,mirror=no"
+                        + $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                );
             }
 
             Gen.COM($"affected_layer,mode=all,affected=no");
@@ -1100,10 +1192,12 @@ namespace Panel_Script
             Gen.COM($"affected_layer,name=gbx,mode=single,affected=yes");
             for (int i = 0; i < add_tag_x.Count; i++)
             {
-                Gen.COM("add_pad" +
-                        $",attributes=no,x={add_tag_x[i]},y={add_tag_y[i]}" +
-                        $",symbol=r125,polarity=positive,angle=0,mirror=no" +
-                        $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
+                Gen.COM(
+                    "add_pad"
+                        + $",attributes=no,x={add_tag_x[i]},y={add_tag_y[i]}"
+                        + $",symbol=r125,polarity=positive,angle=0,mirror=no"
+                        + $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                );
             }
 
             Gen.COM($"affected_layer,mode=all,affected=no");
@@ -1128,27 +1222,42 @@ namespace Panel_Script
             double mnt_pad_y7 = min_y - 0.35;
             List<double> mnt_pad_list_x = new List<double>()
             {
-                mnt_pad_x1, mnt_pad_x1,
-                mnt_pad_x1, mnt_pad_x2,
-                mnt_pad_x2, mnt_pad_x2,
-                mnt_pad_x3, mnt_pad_x3,
-                mnt_pad_x4, mnt_pad_x4,
+                mnt_pad_x1,
+                mnt_pad_x1,
+                mnt_pad_x1,
+                mnt_pad_x2,
+                mnt_pad_x2,
+                mnt_pad_x2,
+                mnt_pad_x3,
+                mnt_pad_x3,
+                mnt_pad_x4,
+                mnt_pad_x4,
             };
             List<double> mnt_pad_list_y = new List<double>()
             {
-                mnt_pad_y1, mnt_pad_y2,
-                mnt_pad_y3, mnt_pad_y4,
-                mnt_pad_y2, mnt_pad_y5,
-                mnt_pad_y6, mnt_pad_y7,
-                mnt_pad_y6, mnt_pad_y7,
+                mnt_pad_y1,
+                mnt_pad_y2,
+                mnt_pad_y3,
+                mnt_pad_y4,
+                mnt_pad_y2,
+                mnt_pad_y5,
+                mnt_pad_y6,
+                mnt_pad_y7,
+                mnt_pad_y6,
+                mnt_pad_y7,
             };
             List<int> mnt_dr_ang_list = new List<int>()
             {
-                0, 0,
-                0, 180,
-                180, 180,
-                90, 270,
-                90, 270,
+                0,
+                0,
+                0,
+                180,
+                180,
+                180,
+                90,
+                270,
+                90,
+                270,
             };
             foreach (string inner_ in layers.InnerList)
             {
@@ -1159,10 +1268,12 @@ namespace Panel_Script
             //增加鉚釘孔pad
             for (int i = 0; i < mnt_pad_list_x.Count; i++)
             {
-                Gen.COM("add_pad" +
-                        $",attributes=no,x={mnt_pad_list_x[i]},y={mnt_pad_list_y[i]}" +
-                        $",symbol={sym.Pnl_Inn_Mnt},polarity=positive,angle=0,mirror=no" +
-                        $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
+                Gen.COM(
+                    "add_pad"
+                        + $",attributes=no,x={mnt_pad_list_x[i]},y={mnt_pad_list_y[i]}"
+                        + $",symbol={sym.Pnl_Inn_Mnt},polarity=positive,angle=0,mirror=no"
+                        + $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                );
                 if (i == 0 || i == 3)
                 {
                     sym_ = $"{sym.Pnl_Inn_Mnt_Dr2}";
@@ -1173,10 +1284,12 @@ namespace Panel_Script
                 }
 
                 //增加內層排屑孔clearance
-                Gen.COM("add_pad" +
-                        $",attributes=no,x={mnt_pad_list_x[i]},y={mnt_pad_list_y[i]}" +
-                        $",symbol={sym_},polarity=negative,angle={mnt_dr_ang_list[i]}" +
-                        $",mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
+                Gen.COM(
+                    "add_pad"
+                        + $",attributes=no,x={mnt_pad_list_x[i]},y={mnt_pad_list_y[i]}"
+                        + $",symbol={sym_},polarity=negative,angle={mnt_dr_ang_list[i]}"
+                        + $",mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                );
             }
 
             GenTools.Clear_Layers();
@@ -1199,10 +1312,12 @@ namespace Panel_Script
                     sym_dr = $"{sym.Pnl_Inn_Mnt_Dr_N}";
                 }
 
-                Gen.COM("add_pad" +
-                        $",attributes=no,x={mnt_pad_list_x[i]},y={mnt_pad_list_y[i]}" +
-                        $",symbol={sym_dr},polarity=negative,angle={mnt_dr_ang_list[i]}" +
-                        $",mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
+                Gen.COM(
+                    "add_pad"
+                        + $",attributes=no,x={mnt_pad_list_x[i]},y={mnt_pad_list_y[i]}"
+                        + $",symbol={sym_dr},polarity=negative,angle={mnt_dr_ang_list[i]}"
+                        + $",mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                );
             }
 
             GenTools.Clear_Layers();
@@ -1214,10 +1329,12 @@ namespace Panel_Script
 
             for (int i = 0; i < mnt_pad_list_x.Count; i++)
             {
-                Gen.COM("add_pad" +
-                        $",attributes=no,x={mnt_pad_list_x[i]},y={mnt_pad_list_y[i]}" +
-                        $",symbol=r125,polarity=positive,angle=0,mirror=no" +
-                        $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
+                Gen.COM(
+                    "add_pad"
+                        + $",attributes=no,x={mnt_pad_list_x[i]},y={mnt_pad_list_y[i]}"
+                        + $",symbol=r125,polarity=positive,angle=0,mirror=no"
+                        + $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                );
             }
 
             Gen.COM($"affected_layer,name=drl,mode=single,affected=no");
@@ -1240,10 +1357,12 @@ namespace Panel_Script
                     sym_2 = $"{sym.Pnl_Inn_Mnt_Dr}";
                 }
 
-                Gen.COM("add_pad" +
-                        $",attributes=no,x={mnt_pad_list_x[i]},y={mnt_pad_list_y[i]}" +
-                        $",symbol={sym_2},polarity=positive,angle={mnt_dr_ang_list[i]},mirror=no" +
-                        $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
+                Gen.COM(
+                    "add_pad"
+                        + $",attributes=no,x={mnt_pad_list_x[i]},y={mnt_pad_list_y[i]}"
+                        + $",symbol={sym_2},polarity=positive,angle={mnt_dr_ang_list[i]},mirror=no"
+                        + $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                );
             }
 
             Gen.COM($"affected_layer,name=inn,mode=single,affected=no");
@@ -1255,8 +1374,12 @@ namespace Panel_Script
         /// </summary>
         private static void Add_Donut_Lyr_Reg()
         {
-            double add_symbol_donut_x1 = GenTools.DoubleRound(-Frame_Dist_x + (frame_dist_x - Math.Abs(Min_x)) / 2);
-            double add_symbol_donut_x2 = GenTools.DoubleRound(Max_x + (Frame_x + Frame_Dist_x - Max_x) / 2);
+            double add_symbol_donut_x1 = GenTools.DoubleRound(
+                -Frame_Dist_x + (frame_dist_x - Math.Abs(Min_x)) / 2
+            );
+            double add_symbol_donut_x2 = GenTools.DoubleRound(
+                Max_x + (Frame_x + Frame_Dist_x - Max_x) / 2
+            );
             double add_symbol_donut_y1 = GenTools.DoubleRound(-Frame_Dist_y + 0.3);
             double add_symbol_donut_y2 = GenTools.DoubleRound(Frame_y + Frame_Dist_y - 0.3);
             //double f_x = (Wix - max_x - min_x) / 2;
@@ -1272,14 +1395,18 @@ namespace Panel_Script
             //double add_symbol_donut_y2 = GenTools.DoubleRound(Siy + frame_dist_y / 2 - 0.3);
             List<double> sym_dount_x = new List<double>()
             {
-                add_symbol_donut_x1, add_symbol_donut_x1,
-                add_symbol_donut_x2, add_symbol_donut_x2,
+                add_symbol_donut_x1,
+                add_symbol_donut_x1,
+                add_symbol_donut_x2,
+                add_symbol_donut_x2,
             };
 
             List<double> sym_dount_y = new List<double>()
             {
-                add_symbol_donut_y1, add_symbol_donut_y2,
-                add_symbol_donut_y1, add_symbol_donut_y2,
+                add_symbol_donut_y1,
+                add_symbol_donut_y2,
+                add_symbol_donut_y1,
+                add_symbol_donut_y2,
             };
 
             int d_num = 1;
@@ -1294,8 +1421,7 @@ namespace Panel_Script
                 symbol_donut_width = 80 + symbol_donut_add;
                 symbol_donut_height = 60 + symbol_donut_add;
 
-                symbol_dounut_list.Add(
-                    $"{symbol_donut_width}x{symbol_donut_height}");
+                symbol_dounut_list.Add($"{symbol_donut_width}x{symbol_donut_height}");
                 d_num++;
             }
 
@@ -1309,14 +1435,22 @@ namespace Panel_Script
                 Gen.COM($"affected_layer,name={layers.Inner[i]},mode=single,affected=yes");
                 for (int j = 0; j < sym_dount_x.Count; j++)
                 {
-                    Gen.COM(("add_pad" +
-                             $",attributes=no,x={sym_dount_x[j]},y={sym_dount_y[j]}" +
-                             $",symbol=r{symbol_biggest},polarity=negative" +
-                             $",angle=0,mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"));
-                    Gen.COM(("add_pad" +
-                             $",attributes=no,x={sym_dount_x[j]},y={sym_dount_y[j]}" +
-                             $",symbol=donut_r{symbol_dounut_list[i]},polarity=positive" +
-                             $",angle=0,mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"));
+                    Gen.COM(
+                        (
+                            "add_pad"
+                            + $",attributes=no,x={sym_dount_x[j]},y={sym_dount_y[j]}"
+                            + $",symbol=r{symbol_biggest},polarity=negative"
+                            + $",angle=0,mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                        )
+                    );
+                    Gen.COM(
+                        (
+                            "add_pad"
+                            + $",attributes=no,x={sym_dount_x[j]},y={sym_dount_y[j]}"
+                            + $",symbol=donut_r{symbol_dounut_list[i]},polarity=positive"
+                            + $",angle=0,mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                        )
+                    );
                 }
 
                 Gen.COM($"affected_layer,name={layers.Inner[i]},mode=single,affected=no");
@@ -1340,10 +1474,14 @@ namespace Panel_Script
 
             for (int i = 0; i < sym_dount_x.Count; i++)
             {
-                Gen.COM(("add_pad" +
-                         $",attributes=no,x={sym_dount_x[i]},y={sym_dount_y[i]}" +
-                         $",symbol=r{symbol_outer},polarity=negative" +
-                         $",angle=0,mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"));
+                Gen.COM(
+                    (
+                        "add_pad"
+                        + $",attributes=no,x={sym_dount_x[i]},y={sym_dount_y[i]}"
+                        + $",symbol=r{symbol_outer},polarity=negative"
+                        + $",angle=0,mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                    )
+                );
             }
 
             GenTools.Clear_Layers();
@@ -1376,10 +1514,12 @@ namespace Panel_Script
                             tnt_mir = "yes";
                         }
 
-                        Gen.COM("add_pad" +
-                                $",attributes=no,x={add_tenting_x},y={add_tenting_y}" +
-                                $",symbol={sym.Pnl_Tenting_Process},polarity=negative" +
-                                $",angle={tnt_ang},mirror={tnt_mir},nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
+                        Gen.COM(
+                            "add_pad"
+                                + $",attributes=no,x={add_tenting_x},y={add_tenting_y}"
+                                + $",symbol={sym.Pnl_Tenting_Process},polarity=negative"
+                                + $",angle={tnt_ang},mirror={tnt_mir},nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                        );
 
                         Gen.COM($"affected_layer,name={outerLyr},mode=single,affected=no");
                     }
@@ -1417,7 +1557,8 @@ namespace Panel_Script
                     }
                     else if (layers.Full_Layer_Side[lyr] == "bottom")
                     {
-                        sym_ = $"{MySymbols.Pnl_Layer_Name_List[MySymbols.Pnl_Layer_Name_List.Length - 1]}";
+                        sym_ =
+                            $"{MySymbols.Pnl_Layer_Name_List[MySymbols.Pnl_Layer_Name_List.Length - 1]}";
                         mir_lyr_name = "yes";
                         ang_lyr_name = 180;
                     }
@@ -1439,19 +1580,23 @@ namespace Panel_Script
                     ang_lyr_name = 180;
                 }
 
-                Gen.COM("add_pad" +
-                        ",attributes=no" +
-                        $",x={layer_frame_x},y={layer_frame_y}" +
-                        $",symbol={sym.Pnl_Layer_Text_Frame}" +
-                        $",polarity=positive,angle=0,mirror=no" +
-                        $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
+                Gen.COM(
+                    "add_pad"
+                        + ",attributes=no"
+                        + $",x={layer_frame_x},y={layer_frame_y}"
+                        + $",symbol={sym.Pnl_Layer_Text_Frame}"
+                        + $",polarity=positive,angle=0,mirror=no"
+                        + $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                );
 
                 if (inner_cnt < 13)
                 {
-                    Gen.COM("add_pad" +
-                            $",attributes=no,x={layer_frame_name_x},y={layer_frame_name_y}" +
-                            $",symbol={sym_},polarity=positive,angle={ang_lyr_name},mirror={mir_lyr_name}" +
-                            $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
+                    Gen.COM(
+                        "add_pad"
+                            + $",attributes=no,x={layer_frame_name_x},y={layer_frame_name_y}"
+                            + $",symbol={sym_},polarity=positive,angle={ang_lyr_name},mirror={mir_lyr_name}"
+                            + $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                    );
                 }
 
                 layer_frame_name_y += frame_width;
@@ -1466,8 +1611,11 @@ namespace Panel_Script
         {
             List<List<string>> LayerList = new List<List<string>>()
             {
-                layers.Outer, layers.SolderMask, layers.SilkScreen, new List<string>() { "gbx" },
-                layers.InnerList
+                layers.Outer,
+                layers.SolderMask,
+                layers.SilkScreen,
+                new List<string>() { "gbx" },
+                layers.InnerList,
             };
             for (int i = 0; i < LayerList.Count; i++)
             {
@@ -1515,18 +1663,22 @@ namespace Panel_Script
                                     add_job_date_y = min_y + 1.985 + text_len;
                                 }
 
-                                Gen.COM("add_pad" +
-                                        $",attributes=no,x={pn_dc_clearance_box_x},y={pn_dc_clearance_box_y + 0.7}" +
-                                        $",symbol=rect189x2252,polarity={GenTools.POS_NEG["P"]},angle=0,mirror=no" +
-                                        $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
+                                Gen.COM(
+                                    "add_pad"
+                                        + $",attributes=no,x={pn_dc_clearance_box_x},y={pn_dc_clearance_box_y + 0.7}"
+                                        + $",symbol=rect189x2252,polarity={GenTools.POS_NEG["P"]},angle=0,mirror=no"
+                                        + $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                                );
 
-                                Gen.COM("add_text" +
-                                        ",attributes=no,type=string" +
-                                        $",x={add_job_date_x},y={add_job_date_y}" +
-                                        $",text={lyr_text},x_size={x_size},y_size={y_size}" +
-                                        $",w_factor={w_factor}" +
-                                        $",polarity={GenTools.POS_NEG["N"]}" +
-                                        $",angle={text_angle},mirror={mirror_text},fontname=standard,ver=1");
+                                Gen.COM(
+                                    "add_text"
+                                        + ",attributes=no,type=string"
+                                        + $",x={add_job_date_x},y={add_job_date_y}"
+                                        + $",text={lyr_text},x_size={x_size},y_size={y_size}"
+                                        + $",w_factor={w_factor}"
+                                        + $",polarity={GenTools.POS_NEG["N"]}"
+                                        + $",angle={text_angle},mirror={mirror_text},fontname=standard,ver=1"
+                                );
 
                                 Gen.COM($"affected_layer,name={outer},mode=single,affected=no");
                             }
@@ -1558,13 +1710,15 @@ namespace Panel_Script
                                     add_job_date_y = min_y + 1.985 + text_len;
                                 }
 
-                                Gen.COM("add_text" +
-                                        ",attributes=no,type=string" +
-                                        $",x={add_job_date_x},y={add_job_date_y}" +
-                                        $",text={lyr_text},x_size={x_size},y_size={y_size}" +
-                                        $",w_factor={w_factor}" +
-                                        $",polarity={GenTools.POS_NEG["P"]}" +
-                                        $",angle={text_angle},mirror={mirror_text},fontname=standard,ver=1");
+                                Gen.COM(
+                                    "add_text"
+                                        + ",attributes=no,type=string"
+                                        + $",x={add_job_date_x},y={add_job_date_y}"
+                                        + $",text={lyr_text},x_size={x_size},y_size={y_size}"
+                                        + $",w_factor={w_factor}"
+                                        + $",polarity={GenTools.POS_NEG["P"]}"
+                                        + $",angle={text_angle},mirror={mirror_text},fontname=standard,ver=1"
+                                );
 
                                 Gen.COM($"affected_layer,name={sm},mode=single,affected=no");
                             }
@@ -1596,13 +1750,15 @@ namespace Panel_Script
                                     add_job_date_y = min_y + 1.985 + text_len;
                                 }
 
-                                Gen.COM("add_text" +
-                                        ",attributes=no,type=string" +
-                                        $",x={add_job_date_x},y={add_job_date_y}" +
-                                        $",text={lyr_text},x_size={x_size},y_size={y_size}" +
-                                        $",w_factor={w_factor}" +
-                                        $",polarity={GenTools.POS_NEG["P"]}" +
-                                        $",angle={text_angle},mirror={mirror_text},fontname=standard,ver=1");
+                                Gen.COM(
+                                    "add_text"
+                                        + ",attributes=no,type=string"
+                                        + $",x={add_job_date_x},y={add_job_date_y}"
+                                        + $",text={lyr_text},x_size={x_size},y_size={y_size}"
+                                        + $",w_factor={w_factor}"
+                                        + $",polarity={GenTools.POS_NEG["P"]}"
+                                        + $",angle={text_angle},mirror={mirror_text},fontname=standard,ver=1"
+                                );
 
                                 Gen.COM($"affected_layer,name={ss},mode=single,affected=no");
                             }
@@ -1615,16 +1771,22 @@ namespace Panel_Script
                             //作GBX
                             Gen.COM($"affected_layer,name=gbx,mode=single,affected=yes");
                             string gbx_lyr_text = @"$$JOB PAD $$DATE-MMDDYY";
-                            Gen.COM("add_text" +
-                                    ",attributes=no,type=string" +
-                                    $",x={add_job_date_x},y={add_job_date_y}" +
-                                    $",text={gbx_lyr_text},x_size={x_size},y_size={y_size}" +
-                                    $",w_factor={w_factor}" +
-                                    $",polarity={GenTools.POS_NEG["P"]}" +
-                                    $",angle={text_angle},mirror={mirror_text},fontname=standard,ver=1");
+                            Gen.COM(
+                                "add_text"
+                                    + ",attributes=no,type=string"
+                                    + $",x={add_job_date_x},y={add_job_date_y}"
+                                    + $",text={gbx_lyr_text},x_size={x_size},y_size={y_size}"
+                                    + $",w_factor={w_factor}"
+                                    + $",polarity={GenTools.POS_NEG["P"]}"
+                                    + $",angle={text_angle},mirror={mirror_text},fontname=standard,ver=1"
+                            );
                             Gen.COM($"affected_layer,name=gbx,mode=single,affected=no");
 
-                            List<List<string>> via_tnt_list = new List<List<string>>() { layers.Via, layers.Tent };
+                            List<List<string>> via_tnt_list = new List<List<string>>()
+                            {
+                                layers.Via,
+                                layers.Tent,
+                            };
                             for (var j = 0; j < via_tnt_list.Count; j++)
                             {
                                 foreach (var lyr in via_tnt_list[j])
@@ -1647,13 +1809,15 @@ namespace Panel_Script
                                         mirror_text = "yes";
                                     }
 
-                                    Gen.COM("add_text" +
-                                            ",attributes=no,type=string" +
-                                            $",x={add_job_date_x},y={add_job_date_y}" +
-                                            $",text={lyr_text},x_size={x_size},y_size={y_size}" +
-                                            $",w_factor={w_factor}" +
-                                            $",polarity={GenTools.POS_NEG["P"]}" +
-                                            $",angle={text_angle},mirror={mirror_text},fontname=standard,ver=1");
+                                    Gen.COM(
+                                        "add_text"
+                                            + ",attributes=no,type=string"
+                                            + $",x={add_job_date_x},y={add_job_date_y}"
+                                            + $",text={lyr_text},x_size={x_size},y_size={y_size}"
+                                            + $",w_factor={w_factor}"
+                                            + $",polarity={GenTools.POS_NEG["P"]}"
+                                            + $",angle={text_angle},mirror={mirror_text},fontname=standard,ver=1"
+                                    );
 
                                     Gen.COM($"affected_layer,name={lyr},mode=single,affected=no");
                                 }
@@ -1673,7 +1837,9 @@ namespace Panel_Script
                                 int lyr_count = 1;
                                 for (int j = 0; j < layers.InnerList.Count; j++)
                                 {
-                                    Gen.COM($"affected_layer,name={layers.InnerList[j]},mode=single,affected=yes");
+                                    Gen.COM(
+                                        $"affected_layer,name={layers.InnerList[j]},mode=single,affected=yes"
+                                    );
                                     add_job_date_x = max_x + 0.25;
                                     add_job_date_y = min_y + 1.4;
                                     lyr_count++;
@@ -1701,18 +1867,24 @@ namespace Panel_Script
                                         add_job_date_y = min_y + 1.195 + text_len + 0.09;
                                     }
 
-                                    Gen.COM("add_pad" +
-                                            $",attributes=no,x={pn_dc_clearance_box_x},y={pn_dc_clearance_box_y}" +
-                                            $",symbol=rect189x2252,polarity=negative,angle=0,mirror=no" +
-                                            $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
-                                    Gen.COM("add_text" +
-                                            ",attributes=no,type=string" +
-                                            $",x={add_job_date_x},y={add_job_date_y}" +
-                                            $",text={lyr_text},x_size={x_size},y_size={y_size}" +
-                                            $",w_factor={w_factor}" +
-                                            $",polarity={GenTools.POS_NEG["P"]}" +
-                                            $",angle={text_angle},mirror={mirror_text},fontname=standard,ver=1");
-                                    Gen.COM($"affected_layer,name={layers.InnerList[j]},mode=single,affected=no");
+                                    Gen.COM(
+                                        "add_pad"
+                                            + $",attributes=no,x={pn_dc_clearance_box_x},y={pn_dc_clearance_box_y}"
+                                            + $",symbol=rect189x2252,polarity=negative,angle=0,mirror=no"
+                                            + $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                                    );
+                                    Gen.COM(
+                                        "add_text"
+                                            + ",attributes=no,type=string"
+                                            + $",x={add_job_date_x},y={add_job_date_y}"
+                                            + $",text={lyr_text},x_size={x_size},y_size={y_size}"
+                                            + $",w_factor={w_factor}"
+                                            + $",polarity={GenTools.POS_NEG["P"]}"
+                                            + $",angle={text_angle},mirror={mirror_text},fontname=standard,ver=1"
+                                    );
+                                    Gen.COM(
+                                        $"affected_layer,name={layers.InnerList[j]},mode=single,affected=no"
+                                    );
                                 }
                             }
                         }
@@ -1769,7 +1941,9 @@ namespace Panel_Script
             };
             List<List<string>> out_sm_ccd_lyr = new List<List<string>>()
             {
-                layers.Outer, layers.SolderMask, layers.SilkScreen
+                layers.Outer,
+                layers.SolderMask,
+                layers.SilkScreen,
             };
             for (int i = 0; i < out_sm_ccd_lyr.Count; i++)
             {
@@ -1788,9 +1962,10 @@ namespace Panel_Script
                 else if (i == 1)
                 {
                     if (out_sm_ccd_lyr[i].Count > 0)
-                    { 
+                    {
                         ccd_sym = sym.Pnl_Ccd_Sm_Fid;
-                    }else
+                    }
+                    else
                     {
                         continue;
                     }
@@ -1800,7 +1975,8 @@ namespace Panel_Script
                     if (out_sm_ccd_lyr[i].Count > 0)
                     {
                         ccd_sym = "r40";
-                    }else
+                    }
+                    else
                     {
                         continue;
                     }
@@ -1813,12 +1989,14 @@ namespace Panel_Script
 
                 for (int j = 0; j < ccd_fid_pad_x.Count; j++)
                 {
-                    Gen.COM("add_pad" +
-                            ",attributes=no" +
-                            $",x={ccd_fid_pad_x[j]},y={ccd_fid_pad_y[j]}" +
-                            $",symbol={ccd_sym}" +
-                            $",polarity=positive,angle={sm_ccd_pad_ang[j]}" +
-                            $",mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
+                    Gen.COM(
+                        "add_pad"
+                            + ",attributes=no"
+                            + $",x={ccd_fid_pad_x[j]},y={ccd_fid_pad_y[j]}"
+                            + $",symbol={ccd_sym}"
+                            + $",polarity=positive,angle={sm_ccd_pad_ang[j]}"
+                            + $",mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                    );
                 }
 
                 foreach (var workLyr in out_sm_ccd_lyr[i])
@@ -1841,16 +2019,20 @@ namespace Panel_Script
                 }
 
                 //運算符重載
-                Gen.COM($" add_pad" +
-                        $",attributes=no" +
-                        $",x={min_x - 0.2362},y={CenterY - 4.9213}" +
-                        $",symbol=r144,polarity={GenTools.POS_NEG["N"]}" +
-                        $",angle=0,mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
-                Gen.COM($" add_pad" +
-                        $",attributes=no" +
-                        $",x={min_x - 0.2362},y={CenterY + 5.1181}" +
-                        $",symbol=r144,polarity={GenTools.POS_NEG["N"]}" +
-                        $",angle=0,mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
+                Gen.COM(
+                    $" add_pad"
+                        + $",attributes=no"
+                        + $",x={min_x - 0.2362},y={CenterY - 4.9213}"
+                        + $",symbol=r144,polarity={GenTools.POS_NEG["N"]}"
+                        + $",angle=0,mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                );
+                Gen.COM(
+                    $" add_pad"
+                        + $",attributes=no"
+                        + $",x={min_x - 0.2362},y={CenterY + 5.1181}"
+                        + $",symbol=r144,polarity={GenTools.POS_NEG["N"]}"
+                        + $",angle=0,mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+                );
                 GenTools.Clear_Layers();
             }
 
@@ -1860,16 +2042,20 @@ namespace Panel_Script
                 Gen.COM($"affected_layer,name={dg},mode=single,affected=yes");
             }
 
-            Gen.COM($" add_pad" +
-                    $",attributes=no" +
-                    $",x={min_x - 0.2362},y={CenterY - 4.9213}" +
-                    $",symbol=r125,polarity={GenTools.POS_NEG["P"]}" +
-                    $",angle=0,mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
-            Gen.COM($" add_pad" +
-                    $",attributes=no" +
-                    $",x={min_x - 0.2362},y={centerY + 5.1181}" +
-                    $",symbol=r125,polarity={GenTools.POS_NEG["P"]}" +
-                    $",angle=0,mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
+            Gen.COM(
+                $" add_pad"
+                    + $",attributes=no"
+                    + $",x={min_x - 0.2362},y={CenterY - 4.9213}"
+                    + $",symbol=r125,polarity={GenTools.POS_NEG["P"]}"
+                    + $",angle=0,mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+            );
+            Gen.COM(
+                $" add_pad"
+                    + $",attributes=no"
+                    + $",x={min_x - 0.2362},y={centerY + 5.1181}"
+                    + $",symbol=r125,polarity={GenTools.POS_NEG["P"]}"
+                    + $",angle=0,mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1"
+            );
             GenTools.Clear_Layers();
         }
 
@@ -1903,14 +2089,18 @@ namespace Panel_Script
                 GenTools.DoubleRound(Frame_y / 3 * 2 + 0.5),
             };
 
-            List<List<string>> ccd_fid_layers =
-                new List<List<string>>() { layers.Outer, layers.SolderMask, layers.SilkScreen };
+            List<List<string>> ccd_fid_layers = new List<List<string>>()
+            {
+                layers.Outer,
+                layers.SolderMask,
+                layers.SilkScreen,
+            };
 
             List<string> padList = new List<string>()
             {
                 sym.Pnl_Ten_Pad,
                 sym.Pnl_Ten_Pad_Sm,
-                sym.Pnl_Ten_Pad_Ss
+                sym.Pnl_Ten_Pad_Ss,
             };
             for (int i = 0; i < ccd_fid_layers.Count; i++)
             {
@@ -1923,14 +2113,16 @@ namespace Panel_Script
 
                     for (int j = 0; j < ten_sym_pad_x.Count; j++)
                     {
-                        Gen.COM("add_pad" +
-                                ",attributes=no" +
-                                $",x={ten_sym_pad_x[j]},y={ten_sym_pad_y[j]}" +
-                                $",symbol={padList[i]}" +
-                                $",polarity=positive" +
-                                $",angle=0" +
-                                $",mirror=no" +
-                                $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1 ");
+                        Gen.COM(
+                            "add_pad"
+                                + ",attributes=no"
+                                + $",x={ten_sym_pad_x[j]},y={ten_sym_pad_y[j]}"
+                                + $",symbol={padList[i]}"
+                                + $",polarity=positive"
+                                + $",angle=0"
+                                + $",mirror=no"
+                                + $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1 "
+                        );
                     }
 
                     GenTools.Clear_Layers();
@@ -1986,14 +2178,16 @@ namespace Panel_Script
 
                 for (int i = 0; i < l_mark_x.Count; i++)
                 {
-                    Gen.COM("add_pad" +
-                            ",attributes=no" +
-                            $",x={l_mark_x[i]},y={l_mark_y[i]}" +
-                            $",symbol={sym.Pnl_L_Mark}" +
-                            $",polarity=positive" +
-                            $",angle={angle[i]}" +
-                            $",mirror=no" +
-                            $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1 ");
+                    Gen.COM(
+                        "add_pad"
+                            + ",attributes=no"
+                            + $",x={l_mark_x[i]},y={l_mark_y[i]}"
+                            + $",symbol={sym.Pnl_L_Mark}"
+                            + $",polarity=positive"
+                            + $",angle={angle[i]}"
+                            + $",mirror=no"
+                            + $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1 "
+                    );
                 }
 
                 string pos_neg_ = "";
@@ -2009,14 +2203,16 @@ namespace Panel_Script
 
                 for (int i = 0; i < l_mark_far_x.Count; i++)
                 {
-                    Gen.COM("add_pad" +
-                            ",attributes=no" +
-                            $",x={l_mark_far_x[i]},y={l_mark_far_y[i]}" +
-                            $",symbol={sym.Pnl_L_Mark_N}" +
-                            $",polarity={pos_neg_}" +
-                            $",angle={angle[i]}" +
-                            $",mirror=no" +
-                            $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1 ");
+                    Gen.COM(
+                        "add_pad"
+                            + ",attributes=no"
+                            + $",x={l_mark_far_x[i]},y={l_mark_far_y[i]}"
+                            + $",symbol={sym.Pnl_L_Mark_N}"
+                            + $",polarity={pos_neg_}"
+                            + $",angle={angle[i]}"
+                            + $",mirror=no"
+                            + $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1 "
+                    );
                 }
 
                 GenTools.Clear_Layers();
@@ -2035,14 +2231,16 @@ namespace Panel_Script
 
             for (int i = 0; i < l_mark_far_x.Count; i++)
             {
-                Gen.COM("add_pad" +
-                        ",attributes=no" +
-                        $",x={l_mark_far_x[i]},y={l_mark_far_y[i]}" +
-                        $",symbol={sym.Pnl_L_Mark_N}" +
-                        $",polarity=positive" +
-                        $",angle={angle[i]}" +
-                        $",mirror=no" +
-                        $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1 ");
+                Gen.COM(
+                    "add_pad"
+                        + ",attributes=no"
+                        + $",x={l_mark_far_x[i]},y={l_mark_far_y[i]}"
+                        + $",symbol={sym.Pnl_L_Mark_N}"
+                        + $",polarity=positive"
+                        + $",angle={angle[i]}"
+                        + $",mirror=no"
+                        + $",nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1 "
+                );
             }
 
             GenTools.Clear_Layers();
@@ -2079,29 +2277,34 @@ namespace Panel_Script
                             {
                                 string ccd_pad = "";
                                 //外層正片
-                                ccd_pad = mainWindow.outter_pos.IsChecked == true
-                                    ? sym.Pnl_Pin_Ccd_Pad_P
-                                    : sym.Pnl_Pin_Ccd_Pad_N;
+                                ccd_pad =
+                                    mainWindow.outter_pos.IsChecked == true
+                                        ? sym.Pnl_Pin_Ccd_Pad_P
+                                        : sym.Pnl_Pin_Ccd_Pad_N;
 
-                                Gen.COM("add_pad" +
-                                        ",attributes=no" +
-                                        $",x={print_pin.PrintPinOuterX[i]},y={print_pin.PrintPinOuterY[i]}" +
-                                        $",symbol={ccd_pad}" +
-                                        $",polarity=positive" +
-                                        $",angle=0,mirror=no" +
-                                        $",nx=1,ny=1,dx=0,dy=0" +
-                                        $",xscale=1,yscale=1");
+                                Gen.COM(
+                                    "add_pad"
+                                        + ",attributes=no"
+                                        + $",x={print_pin.PrintPinOuterX[i]},y={print_pin.PrintPinOuterY[i]}"
+                                        + $",symbol={ccd_pad}"
+                                        + $",polarity=positive"
+                                        + $",angle=0,mirror=no"
+                                        + $",nx=1,ny=1,dx=0,dy=0"
+                                        + $",xscale=1,yscale=1"
+                                );
                             }
                             else
                             {
-                                Gen.COM("add_pad" +
-                                        ",attributes=no" +
-                                        $",x={print_pin.PrintPinOuterX[i]},y={print_pin.PrintPinOuterY[i]}" +
-                                        $",symbol={sym.Pnl_Out_Pin_Pad}" +
-                                        $",polarity=positive" +
-                                        $",angle=0,mirror=no" +
-                                        $",nx=1,ny=1,dx=0,dy=0" +
-                                        $",xscale=1,yscale=1");
+                                Gen.COM(
+                                    "add_pad"
+                                        + ",attributes=no"
+                                        + $",x={print_pin.PrintPinOuterX[i]},y={print_pin.PrintPinOuterY[i]}"
+                                        + $",symbol={sym.Pnl_Out_Pin_Pad}"
+                                        + $",polarity=positive"
+                                        + $",angle=0,mirror=no"
+                                        + $",nx=1,ny=1,dx=0,dy=0"
+                                        + $",xscale=1,yscale=1"
+                                );
                             }
                         }
                     }
@@ -2109,15 +2312,19 @@ namespace Panel_Script
 
                 Gen.COM($"affected_layer,mode=all,affected=no");
             }
-            else if (out_inner_smsstentvia == ENUM_PIN_LYR.SMSSTENTVIA ||
-                     out_inner_smsstentvia == ENUM_PIN_LYR.DRLINNGBX)
+            else if (
+                out_inner_smsstentvia == ENUM_PIN_LYR.SMSSTENTVIA
+                || out_inner_smsstentvia == ENUM_PIN_LYR.DRLINNGBX
+            )
             {
                 string sym_ = "";
                 if (out_inner_smsstentvia == ENUM_PIN_LYR.SMSSTENTVIA)
                 {
                     List<List<string>> s_list = new List<List<string>>()
                     {
-                        layers.SmssList, layers.Via, layers.Tent,
+                        layers.SmssList,
+                        layers.Via,
+                        layers.Tent,
                     };
 
                     foreach (var list in s_list)
@@ -2146,14 +2353,16 @@ namespace Panel_Script
 
                 for (int i = 0; i < print_pin.PrintPinOuterX.Count; i++)
                 {
-                    Gen.COM("add_pad" +
-                            ",attributes=no" +
-                            $",x={print_pin.PrintPinOuterX[i]},y={print_pin.PrintPinOuterY[i]}" +
-                            $",symbol={sym_}" +
-                            $",polarity=positive" +
-                            $",angle=0,mirror=no" +
-                            $",nx=1,ny=1,dx=0,dy=0" +
-                            $",xscale=1,yscale=1");
+                    Gen.COM(
+                        "add_pad"
+                            + ",attributes=no"
+                            + $",x={print_pin.PrintPinOuterX[i]},y={print_pin.PrintPinOuterY[i]}"
+                            + $",symbol={sym_}"
+                            + $",polarity=positive"
+                            + $",angle=0,mirror=no"
+                            + $",nx=1,ny=1,dx=0,dy=0"
+                            + $",xscale=1,yscale=1"
+                    );
                 }
                 Gen.COM($"affected_layer,mode=all,affected=no");
             }
@@ -2175,14 +2384,16 @@ namespace Panel_Script
                     {
                         for (int i = 0; i < print_pin.PrintPinInnerX.Count; i++)
                         {
-                            Gen.COM("add_pad" +
-                                    ",attributes=no" +
-                                    $",x={print_pin.PrintPinInnerX[i]},y={print_pin.PrintPinInnerY[i]}" +
-                                    $",symbol={in_pad_sym[s]}" +
-                                    $",polarity=positive" +
-                                    $",angle=0,mirror=no" +
-                                    $",nx=1,ny=1,dx=0,dy=0" +
-                                    $",xscale=1,yscale=1");
+                            Gen.COM(
+                                "add_pad"
+                                    + ",attributes=no"
+                                    + $",x={print_pin.PrintPinInnerX[i]},y={print_pin.PrintPinInnerY[i]}"
+                                    + $",symbol={in_pad_sym[s]}"
+                                    + $",polarity=positive"
+                                    + $",angle=0,mirror=no"
+                                    + $",nx=1,ny=1,dx=0,dy=0"
+                                    + $",xscale=1,yscale=1"
+                            );
                         }
                     }
                     Gen.COM($"affected_layer,mode=all,affected=no");
@@ -2190,14 +2401,16 @@ namespace Panel_Script
                     Gen.COM($"affected_layer,name=inn,mode=single,affected=yes");
                     for (int i = 0; i < print_pin.PrintPinInnerX.Count; i++)
                     {
-                        Gen.COM("add_pad" +
-                                ",attributes=no" +
-                                $",x={print_pin.PrintPinInnerX[i]},y={print_pin.PrintPinInnerY[i]}" +
-                                $",symbol=r125" +
-                                $",polarity=positive" +
-                                $",angle=0,mirror=no" +
-                                $",nx=1,ny=1,dx=0,dy=0" +
-                                $",xscale=1,yscale=1");
+                        Gen.COM(
+                            "add_pad"
+                                + ",attributes=no"
+                                + $",x={print_pin.PrintPinInnerX[i]},y={print_pin.PrintPinInnerY[i]}"
+                                + $",symbol=r125"
+                                + $",polarity=positive"
+                                + $",angle=0,mirror=no"
+                                + $",nx=1,ny=1,dx=0,dy=0"
+                                + $",xscale=1,yscale=1"
+                        );
                     }
                     Gen.COM($"affected_layer,name=inn,mode=single,affected=no");
                 }
@@ -2216,11 +2429,7 @@ namespace Panel_Script
             if (layers.Inner.Count > 0)
             {
                 isMultiLyr = true;
-                Layer_Pattern_Fill(layers.InnerList, 0, 0,
-                    100, 100,
-                    0.1, 0.1,
-                    "s160",
-                    0, 0);
+                Layer_Pattern_Fill(layers.InnerList, 0, 0, 100, 100, 0.1, 0.1, "s160", 0, 0);
 
                 int isOdd = 0;
                 foreach (var layer in layers.InnerList)
@@ -2237,12 +2446,14 @@ namespace Panel_Script
                         sym_ = $"{sym.Pnl_Ccd_Inner_Frame_2}";
                     }
 
-                    Gen.COM("add_pad" +
-                            $",attributes=no,x={CenterX},y={CenterY}" +
-                            $",symbol={sym_}" +
-                            $",polarity={GenTools.POS_NEG["P"]},angle=0" +
-                            ",mirror=no,nx=1,ny=1,dx=0,dy=0" +
-                            ",xscale=1,yscale=1");
+                    Gen.COM(
+                        "add_pad"
+                            + $",attributes=no,x={CenterX},y={CenterY}"
+                            + $",symbol={sym_}"
+                            + $",polarity={GenTools.POS_NEG["P"]},angle=0"
+                            + ",mirror=no,nx=1,ny=1,dx=0,dy=0"
+                            + ",xscale=1,yscale=1"
+                    );
                     Gen.COM($"affected_layer,name={layer},mode=single,affected=no");
                 }
             }
@@ -2253,36 +2464,20 @@ namespace Panel_Script
 
                 if (mainWindow.outter_pos.IsChecked == true) //正片流程
                 {
-                    Layer_Pattern_Fill(layers.Outer,
-                        -.1, -.1,
-                        100, 100,
-                        0.1, 0.1,
-                        "0");
+                    Layer_Pattern_Fill(layers.Outer, -.1, -.1, 100, 100, 0.1, 0.1, "0");
                     if (layers.Inner.Count == 0 && layers.SignalEmpty.Count > 0)
                     {
-                        Layer_Pattern_Fill(layers.SignalEmpty,
-                            -.1, -.1,
-                            100, 100,
-                            0.1, 0.1,
-                            "0");
+                        Layer_Pattern_Fill(layers.SignalEmpty, -.1, -.1, 100, 100, 0.1, 0.1, "0");
                     }
 
                     sym_ = $"{sym.Pnl_Ccd_Frame_P}";
                 }
                 else if (mainWindow.outter_neg.IsChecked == true) //負片流程
                 {
-                    Layer_Pattern_Fill(layers.Outer, 0, 0,
-                        100, 100,
-                        0.1, 0.1,
-                        "s200",
-                        0, 0);
+                    Layer_Pattern_Fill(layers.Outer, 0, 0, 100, 100, 0.1, 0.1, "s200", 0, 0);
                     if (layers.Inner.Count == 0 && layers.SignalEmpty.Count > 0)
                     {
-                        Layer_Pattern_Fill(layers.Outer, 0, 0,
-                            100, 100,
-                            0.1, 0.1,
-                            "s200",
-                            0, 0);
+                        Layer_Pattern_Fill(layers.Outer, 0, 0, 100, 100, 0.1, 0.1, "s200", 0, 0);
                     }
 
                     sym_ = $"{sym.Pnl_Ccd_Frame_N}";
@@ -2295,12 +2490,14 @@ namespace Panel_Script
                     Gen.COM($"affected_layer,name={layer},mode=single,affected=yes");
                 }
 
-                Gen.COM("add_pad" +
-                        $",attributes=no,x={CenterX},y={CenterY}" +
-                        $",symbol={sym_}" +
-                        $",polarity={GenTools.POS_NEG["P"]},angle=0" +
-                        ",mirror=no,nx=1,ny=1,dx=0,dy=0" +
-                        ",xscale=1,yscale=1");
+                Gen.COM(
+                    "add_pad"
+                        + $",attributes=no,x={CenterX},y={CenterY}"
+                        + $",symbol={sym_}"
+                        + $",polarity={GenTools.POS_NEG["P"]},angle=0"
+                        + ",mirror=no,nx=1,ny=1,dx=0,dy=0"
+                        + ",xscale=1,yscale=1"
+                );
 
                 foreach (var layer in layers.Outer)
                 {
@@ -2331,9 +2528,15 @@ namespace Panel_Script
 
                 Gen.COM("add_surf_strt,surf_type=feature");
                 Gen.COM($"add_surf_poly_strt,x={-frame_dist_x - 0.2},y={-frame_dist_y - 0.2}");
-                Gen.COM($"add_surf_poly_seg,x={-frame_dist_x - 0.2},y={frame_y + frame_dist_y + 0.2}");
-                Gen.COM($"add_surf_poly_seg,x={frame_x + frame_dist_x + 0.2},y={frame_y + frame_dist_y + 0.2}");
-                Gen.COM($"add_surf_poly_seg,x={frame_x + frame_dist_x + 0.2},y={-frame_dist_y - 0.2}");
+                Gen.COM(
+                    $"add_surf_poly_seg,x={-frame_dist_x - 0.2},y={frame_y + frame_dist_y + 0.2}"
+                );
+                Gen.COM(
+                    $"add_surf_poly_seg,x={frame_x + frame_dist_x + 0.2},y={frame_y + frame_dist_y + 0.2}"
+                );
+                Gen.COM(
+                    $"add_surf_poly_seg,x={frame_x + frame_dist_x + 0.2},y={-frame_dist_y - 0.2}"
+                );
                 Gen.COM($"add_surf_poly_seg,x={-frame_dist_x - 0.2},y={-frame_dist_y - 0.2}");
                 Gen.COM("add_surf_poly_end");
                 Gen.COM($"add_surf_end,attributes=no,polarity={GenTools.POS_NEG["N"]}");
@@ -2349,18 +2552,22 @@ namespace Panel_Script
                 $",polarity=positive,angle=0,mirror=no,nx=1,ny=1,dx=0,dy=0,xscale=1,yscale=1");
                  */
 
-                Gen.COM("sel_contourize" +
-                        ",accuracy=0.25,break_to_islands=yes" +
-                        ",clean_hole_size=3,clean_hole_mode=x_and_y");
+                Gen.COM(
+                    "sel_contourize"
+                        + ",accuracy=0.25,break_to_islands=yes"
+                        + ",clean_hole_size=3,clean_hole_mode=x_and_y"
+                );
                 if (isMultiLyr)
                 {
                     Gen.COM($"affected_layer,name={ccd_fill},mode=single,affected=yes");
                     foreach (string layer in layers.InnerList)
                     {
-                        Gen.COM("sel_copy_other" +
-                                $",dest=layer_name,target_layer={layer}" +
-                                $",invert=no,dx=0,dy=0,size=0" +
-                                $",x_anchor=0,y_anchor=0,rotation=0,mirror=none");
+                        Gen.COM(
+                            "sel_copy_other"
+                                + $",dest=layer_name,target_layer={layer}"
+                                + $",invert=no,dx=0,dy=0,size=0"
+                                + $",x_anchor=0,y_anchor=0,rotation=0,mirror=none"
+                        );
                     }
 
                     Gen.COM($"affected_layer,name={ccd_fill},mode=single,affected=no");
@@ -2371,10 +2578,12 @@ namespace Panel_Script
                     Gen.COM($"affected_layer,name={ccd_fill},mode=single,affected=yes");
                     foreach (string layer in layers.Outer)
                     {
-                        Gen.COM("sel_copy_other" +
-                                $",dest=layer_name,target_layer={layer}" +
-                                $",invert=no,dx=0,dy=0,size=0" +
-                                $",x_anchor=0,y_anchor=0,rotation=0,mirror=none");
+                        Gen.COM(
+                            "sel_copy_other"
+                                + $",dest=layer_name,target_layer={layer}"
+                                + $",invert=no,dx=0,dy=0,size=0"
+                                + $",x_anchor=0,y_anchor=0,rotation=0,mirror=none"
+                        );
                     }
 
                     Gen.COM($"affected_layer,name={ccd_fill},mode=single,affected=no");
@@ -2405,11 +2614,15 @@ namespace Panel_Script
         /// <param name="sr_max_dist_y">The sr maximum dist y.</param>
         public static void Layer_Pattern_Fill(
             List<string> layers,
-            double step_mg_x, double step_mg_y, //下料邊往的銅
-            double step_max_dist_x, double step_max_dist_y, //下料邊往內鋪銅最大距離
-            double sr_mg_x, double sr_mg_y, //sr往外的的內縮銅箔距離
+            double step_mg_x,
+            double step_mg_y, //下料邊往的銅
+            double step_max_dist_x,
+            double step_max_dist_y, //下料邊往內鋪銅最大距離
+            double sr_mg_x,
+            double sr_mg_y, //sr往外的的內縮銅箔距離
             string trim_line,
-            double sr_max_dist_x = 0f, double sr_max_dist_y = 0f
+            double sr_max_dist_x = 0f,
+            double sr_max_dist_y = 0f
         ) //限制sr margin往外鋪銅最大距離(0=不限制)
         {
             if (layers.Count > 0)
@@ -2419,30 +2632,38 @@ namespace Panel_Script
                     Gen.COM($"affected_layer,name={layer},mode=single,affected=yes");
                 }
 
-                Gen.COM($"sr_fill,polarity=positive," +
-                        $"step_margin_x={step_mg_x}" +
-                        $",step_margin_y={step_mg_y}" +
-                        $",step_max_dist_x={step_max_dist_x}" +
-                        $",step_max_dist_y={step_max_dist_y}" +
-                        $",sr_margin_x={sr_mg_x}" +
-                        $",sr_margin_y={sr_mg_y}" +
-                        $",sr_max_dist_x={sr_max_dist_x}" +
-                        $",sr_max_dist_y={sr_max_dist_y}" +
-                        ",nest_sr=no,consider_feat=no,consider_drill=no,consider_rout=no" +
-                        ",dest=affected_layers,attributes=no");
+                Gen.COM(
+                    $"sr_fill,polarity=positive,"
+                        + $"step_margin_x={step_mg_x}"
+                        + $",step_margin_y={step_mg_y}"
+                        + $",step_max_dist_x={step_max_dist_x}"
+                        + $",step_max_dist_y={step_max_dist_y}"
+                        + $",sr_margin_x={sr_mg_x}"
+                        + $",sr_margin_y={sr_mg_y}"
+                        + $",sr_max_dist_x={sr_max_dist_x}"
+                        + $",sr_max_dist_y={sr_max_dist_y}"
+                        + ",nest_sr=no,consider_feat=no,consider_drill=no,consider_rout=no"
+                        + ",dest=affected_layers,attributes=no"
+                );
                 if (step_mg_x == 0 && trim_line != "0")
                 {
                     Gen.COM("add_polyline_strt");
                     Gen.COM($"add_polyline_xy, x ={-Frame_Dist_x}, y ={-Frame_Dist_y} ");
                     Gen.COM($"add_polyline_xy, x ={-Frame_Dist_x}, y ={Frame_y + Frame_Dist_y} ");
-                    Gen.COM($"add_polyline_xy, x ={Frame_x + Frame_Dist_x}, y ={Frame_y + Frame_Dist_y} ");
+                    Gen.COM(
+                        $"add_polyline_xy, x ={Frame_x + Frame_Dist_x}, y ={Frame_y + Frame_Dist_y} "
+                    );
                     Gen.COM($"add_polyline_xy, x ={Frame_x + Frame_Dist_x}, y ={-Frame_Dist_y} ");
                     Gen.COM($"add_polyline_xy, x ={-Frame_Dist_x}, y ={-Frame_Dist_y} ");
-                    Gen.COM($"add_polyline_end, attributes = no, symbol ={trim_line}, polarity = negative");
+                    Gen.COM(
+                        $"add_polyline_end, attributes = no, symbol ={trim_line}, polarity = negative"
+                    );
 
-                    Gen.COM("sel_contourize" +
-                            ",accuracy=0.25,break_to_islands=yes" +
-                            ",clean_hole_size=3,clean_hole_mode=x_and_y");
+                    Gen.COM(
+                        "sel_contourize"
+                            + ",accuracy=0.25,break_to_islands=yes"
+                            + ",clean_hole_size=3,clean_hole_mode=x_and_y"
+                    );
                 }
 
                 GenTools.Clear_Layers();
@@ -2455,10 +2676,18 @@ namespace Panel_Script
 
             //check datum is offset zero point
             Gen.INFO($"-t step -e {Job}/{selStep} -m script -d PROF_LIMITS");
-            double prof_limit_xmin = GenTools.DoubleRound(Math.Abs(double.Parse(Gen.GetInfo("gPROF_LIMITSxmin")[0])));
-            double prof_limit_xmax = GenTools.DoubleRound(Math.Abs(double.Parse(Gen.GetInfo("gPROF_LIMITSxmax")[0])));
-            double prof_limit_ymin = GenTools.DoubleRound(Math.Abs(double.Parse(Gen.GetInfo("gPROF_LIMITSymin")[0])));
-            double prof_limit_ymax = GenTools.DoubleRound(Math.Abs(double.Parse(Gen.GetInfo("gPROF_LIMITSymax")[0])));
+            double prof_limit_xmin = GenTools.DoubleRound(
+                Math.Abs(double.Parse(Gen.GetInfo("gPROF_LIMITSxmin")[0]))
+            );
+            double prof_limit_xmax = GenTools.DoubleRound(
+                Math.Abs(double.Parse(Gen.GetInfo("gPROF_LIMITSxmax")[0]))
+            );
+            double prof_limit_ymin = GenTools.DoubleRound(
+                Math.Abs(double.Parse(Gen.GetInfo("gPROF_LIMITSymin")[0]))
+            );
+            double prof_limit_ymax = GenTools.DoubleRound(
+                Math.Abs(double.Parse(Gen.GetInfo("gPROF_LIMITSymax")[0]))
+            );
 
             //absolute limits
 
@@ -2466,13 +2695,17 @@ namespace Panel_Script
             string auto_angle = mainWindow.shipRotate.Text;
             if (auto_angle == "0")
             {
-                Gen.COM($"sr_tab_add,line=0,step={auto_step},x={prof_limit_xmin},y={prof_limit_ymin}," +
-                        $"nx={Xstep_num},ny={ystep_num},dx={Six + xstep_spec},dy={Siy + ystep_spec}");
+                Gen.COM(
+                    $"sr_tab_add,line=0,step={auto_step},x={prof_limit_xmin},y={prof_limit_ymin},"
+                        + $"nx={Xstep_num},ny={ystep_num},dx={Six + xstep_spec},dy={Siy + ystep_spec}"
+                );
             }
             else
             {
-                Gen.COM($"sr_tab_add,line=0,step={auto_step},x={prof_limit_ymin} ,y= {prof_limit_xmax}," +
-                        $"nx={Xstep_num},ny={ystep_num},dx={Six + xstep_spec},dy={Siy + ystep_spec},angle={auto_angle}");
+                Gen.COM(
+                    $"sr_tab_add,line=0,step={auto_step},x={prof_limit_ymin} ,y= {prof_limit_xmax},"
+                        + $"nx={Xstep_num},ny={ystep_num},dx={Six + xstep_spec},dy={Siy + ystep_spec},angle={auto_angle}"
+                );
             }
         }
 
@@ -2564,26 +2797,34 @@ namespace Panel_Script
             Gen.COM("add_surf_poly_end");
             Gen.COM("add_surf_end, attributes = no, polarity = positive");
 
-            Gen.COM($"sel_transform,mode=anchor" +
-                    $",oper=mirror" +
-                    $",duplicate=yes" +
-                    $",x_anchor={centerX},y_anchor=0" +
-                    $",angle=0,x_scale=1,y_scale=1" +
-                    $",x_offset=0,y_offset=0");
-            Gen.COM($"sel_copy_other" +
-                    $",dest=layer_name,target_layer={ccd_str_lyr[0]}" +
-                    $",invert=yes,dx=0,dy=0" +
-                    $",size=0,x_anchor=0" +
-                    $",y_anchor=0,mirror=none,rotation=0");
-            Gen.COM($"sel_transform" +
-                    $",mode=axis,oper=y_mirror,duplicate=no" +
-                    $",x_anchor=-0.3927834646,y_anchor=11.1881" +
-                    $",angle=180,x_scale=1,y_scale=1,x_offset=0,y_offset=0");
-            Gen.COM($"sel_move_other" +
-                    $",target_layer={ccd_str_lyr[1]}" +
-                    $",invert=yes" +
-                    $",dx=0,dy=0" +
-                    $",size=0,x_anchor=0,y_anchor=0,rotation=0,mirror=none");
+            Gen.COM(
+                $"sel_transform,mode=anchor"
+                    + $",oper=mirror"
+                    + $",duplicate=yes"
+                    + $",x_anchor={centerX},y_anchor=0"
+                    + $",angle=0,x_scale=1,y_scale=1"
+                    + $",x_offset=0,y_offset=0"
+            );
+            Gen.COM(
+                $"sel_copy_other"
+                    + $",dest=layer_name,target_layer={ccd_str_lyr[0]}"
+                    + $",invert=yes,dx=0,dy=0"
+                    + $",size=0,x_anchor=0"
+                    + $",y_anchor=0,mirror=none,rotation=0"
+            );
+            Gen.COM(
+                $"sel_transform"
+                    + $",mode=axis,oper=y_mirror,duplicate=no"
+                    + $",x_anchor=-0.3927834646,y_anchor=11.1881"
+                    + $",angle=180,x_scale=1,y_scale=1,x_offset=0,y_offset=0"
+            );
+            Gen.COM(
+                $"sel_move_other"
+                    + $",target_layer={ccd_str_lyr[1]}"
+                    + $",invert=yes"
+                    + $",dx=0,dy=0"
+                    + $",size=0,x_anchor=0,y_anchor=0,rotation=0,mirror=none"
+            );
             GenTools.Clear_Layers();
 
             Gen.COM($"affected_layer,name={tmp_01},mode=single,affected=yes");
@@ -2623,32 +2864,40 @@ namespace Panel_Script
             Gen.COM("add_surf_poly_end");
             Gen.COM("add_surf_end, attributes = no, polarity = positive");
 
-            Gen.COM($"sel_transform" +
-                    $",mode=anchor,oper=y_mirror" +
-                    $",duplicate=yes" +
-                    $",x_anchor=0,y_anchor={centerY}" +
-                    $",angle=0" +
-                    $",x_scale=1,y_scale=1" +
-                    $",x_offset=0,y_offset=0");
-            Gen.COM($"sel_copy_other" +
-                    $",dest=layer_name,target_layer={ccd_str_lyr[0]}" +
-                    $",invert=yes" +
-                    $",dx=0,dy=0" +
-                    $",size=0,x_anchor=0,y_anchor=0" +
-                    $",mirror=none,rotation=0");
-            Gen.COM($"sel_transform" +
-                    $",mode=axis,oper=y_mirror" +
-                    $",duplicate=no" +
-                    $",x_anchor=-0.3927834646,y_anchor=11.1881" +
-                    $",angle=180" +
-                    $",x_scale=1,y_scale=1" +
-                    $",x_offset=0,y_offset=0");
-            Gen.COM($"sel_move_other" +
-                    $",target_layer={ccd_str_lyr[1]}" +
-                    $",invert=yes" +
-                    $",dx=0,dy=0,size=0" +
-                    $",x_anchor=0,y_anchor=0" +
-                    $",rotation=0,mirror=none");
+            Gen.COM(
+                $"sel_transform"
+                    + $",mode=anchor,oper=y_mirror"
+                    + $",duplicate=yes"
+                    + $",x_anchor=0,y_anchor={centerY}"
+                    + $",angle=0"
+                    + $",x_scale=1,y_scale=1"
+                    + $",x_offset=0,y_offset=0"
+            );
+            Gen.COM(
+                $"sel_copy_other"
+                    + $",dest=layer_name,target_layer={ccd_str_lyr[0]}"
+                    + $",invert=yes"
+                    + $",dx=0,dy=0"
+                    + $",size=0,x_anchor=0,y_anchor=0"
+                    + $",mirror=none,rotation=0"
+            );
+            Gen.COM(
+                $"sel_transform"
+                    + $",mode=axis,oper=y_mirror"
+                    + $",duplicate=no"
+                    + $",x_anchor=-0.3927834646,y_anchor=11.1881"
+                    + $",angle=180"
+                    + $",x_scale=1,y_scale=1"
+                    + $",x_offset=0,y_offset=0"
+            );
+            Gen.COM(
+                $"sel_move_other"
+                    + $",target_layer={ccd_str_lyr[1]}"
+                    + $",invert=yes"
+                    + $",dx=0,dy=0,size=0"
+                    + $",x_anchor=0,y_anchor=0"
+                    + $",rotation=0,mirror=none"
+            );
 
             Gen.COM($"delete_layer,layer={tmp_01}");
             GenTools.Clear_Layers();
@@ -2668,13 +2917,15 @@ namespace Panel_Script
                     Gen.COM($"affected_layer,name={ccd_str_lyr[1]},mode=single,affected=yes");
                 }
 
-                Gen.COM($"sel_copy_other" +
-                        $",dest=layer_name,target_layer={inn_lyr}" +
-                        $",invert=no" +
-                        $",dx=0,dy=0" +
-                        $",size=0" +
-                        $",x_anchor=0,y_anchor=0" +
-                        $",mirror=none,rotation=0");
+                Gen.COM(
+                    $"sel_copy_other"
+                        + $",dest=layer_name,target_layer={inn_lyr}"
+                        + $",invert=no"
+                        + $",dx=0,dy=0"
+                        + $",size=0"
+                        + $",x_anchor=0,y_anchor=0"
+                        + $",mirror=none,rotation=0"
+                );
             }
 
             Gen.COM($"delete_layer,layer={ccd_str_lyr[0]}");

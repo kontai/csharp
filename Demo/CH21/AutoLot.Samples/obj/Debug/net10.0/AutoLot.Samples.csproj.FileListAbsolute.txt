@@ -1,0 +1,6 @@
+D:\workspace\csharp\Demo\CH21\AutoLot.Samples\obj\Debug\net10.0\AutoLot.Samples.csproj.AssemblyReference.cache
+D:\workspace\csharp\Demo\CH21\AutoLot.Samples\obj\Debug\net10.0\AutoLot.Samples.GeneratedMSBuildEditorConfig.editorconfig
+D:\workspace\csharp\Demo\CH21\AutoLot.Samples\obj\Debug\net10.0\AutoLot.Samples.AssemblyInfoInputs.cache
+D:\workspace\csharp\Demo\CH21\AutoLot.Samples\obj\Debug\net10.0\AutoLot.Samples.AssemblyInfo.cs
+D:\workspace\csharp\Demo\CH21\AutoLot.Samples\obj\Debug\net10.0\AutoLot.Samples.csproj.CoreCompileInputs.cache
+D:\workspace\csharp\Demo\CH21\AutoLot.Samples\obj\Debug\net10.0\AutoLot.Samples.sourcelink.json

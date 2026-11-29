@@ -44,8 +44,15 @@ namespace Panel_Script
         /// <param name="hdi_holes">HDI孔層</param>
         ///<param name="hdi_cutEdge">裁板尺寸</param>
         /// <param name="hid_ppNUmber">PP數量</param>
-        public HDI(int stage, string hdi_outer_uper, string hdi_outer_lower,
-            List<string> hdi_holes, int hdi_cutEdgeX, int hdi_cutEdgeY, int hid_ppNUmber)
+        public HDI(
+            int stage,
+            string hdi_outer_uper,
+            string hdi_outer_lower,
+            List<string> hdi_holes,
+            int hdi_cutEdgeX,
+            int hdi_cutEdgeY,
+            int hid_ppNUmber
+        )
         {
             this.stage = stage;
             this.hdi_outer_uper = hdi_outer_uper;
@@ -64,15 +71,16 @@ namespace Panel_Script
             if (matchsLow.Success)
                 out_lowerNum = int.Parse(matchsLow.Groups[1].Value);
 
-
             // 確認是否有內層
             if (out_lowerNum - out_upperNum + 1 > 2)
             {
                 this.hdi_inner = new List<string>();
-                this.hdi_inner=MainWindow.layers.InnerList.GetRange(out_upperNum,out_lowerNum-1);
+                this.hdi_inner = MainWindow.layers.InnerList.GetRange(
+                    out_upperNum,
+                    out_lowerNum - 1
+                );
             }
         }
-
 
         public int Stage
         {
@@ -127,23 +135,19 @@ namespace Panel_Script
         //是否須增加印刷PIN孔
         //增加廠料(正反面)
 
-        public void AddHdiMountingHoles( int wix, int wiy,int mount_cnt,double offset)
+        public void AddHdiMountingHoles(int wix, int wiy, int mount_cnt, double offset)
         {
             if (out_lowerNum - out_lowerNum + 1 > 4 && HidPpNumber > 1)
             {
                 foreach (var inn_lyr in HdiInner)
                 {
-                Gen.COM($"affected_layer,name={inn_lyr},mode=single,affected=yes");
+                    Gen.COM($"affected_layer,name={inn_lyr},mode=single,affected=yes");
                 }
 
                 //增加鉚釘孔PAD
-
-
-
-
-
 
                 Gen.COM($"affected_layer,mode=all,affected=no");
             }
         }
     }
+}

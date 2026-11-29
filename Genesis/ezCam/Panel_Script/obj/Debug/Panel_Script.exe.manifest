@@ -55,14 +55,14 @@
     </dependentAssembly>
   </dependency>
   <dependency>
-    <dependentAssembly dependencyType="install" allowDelayedBinding="true" codebase="Panel_Script.exe" size="185824">
+    <dependentAssembly dependencyType="install" allowDelayedBinding="true" codebase="Panel_Script.exe" size="2272256">
       <assemblyIdentity name="Panel_Script" version="1.0.0.0" language="neutral" processorArchitecture="msil" />
       <hash>
         <dsig:Transforms>
           <dsig:Transform Algorithm="urn:schemas-microsoft-com:HashTransforms.Identity" />
         </dsig:Transforms>
         <dsig:DigestMethod Algorithm="http://www.w3.org/2000/09/xmldsig#sha1" />
-        <dsig:DigestValue>V7m1nbD4lBpfvhv66A+MmYBVfSI=</dsig:DigestValue>
+        <dsig:DigestValue>V/pD21+mX8sUjg0Ot0hT2PWjF38=</dsig:DigestValue>
       </hash>
     </dependentAssembly>
   </dependency>
@@ -75,13 +75,13 @@
       <dsig:DigestValue>vXFTf1E6MeAtrSdkRiIbEA/J4xE=</dsig:DigestValue>
     </hash>
   </file>
-  <file name="shit_poop_icon_195108.ico" size="38078">
+  <file name="shit_poop_icon_195108.ico" size="1081406">
     <hash>
       <dsig:Transforms>
         <dsig:Transform Algorithm="urn:schemas-microsoft-com:HashTransforms.Identity" />
       </dsig:Transforms>
       <dsig:DigestMethod Algorithm="http://www.w3.org/2000/09/xmldsig#sha1" />
-      <dsig:DigestValue>3TxbGGjcIAddQd0CyUiBz96uy8E=</dsig:DigestValue>
+      <dsig:DigestValue>JC398iyIa9Cn/lx+tzWL0ZoTFU0=</dsig:DigestValue>
     </hash>
   </file>
 </asmv1:assembly>
